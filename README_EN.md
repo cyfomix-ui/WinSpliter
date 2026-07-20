@@ -2,6 +2,8 @@
 
 [日本語README](README.md)
 
+![WinSpliter workspace](docs/images/winspliter_Title.png)
+
 WinSpliter is a Windows workspace tool that arranges applications such as Explorer, PowerShell, editors, and browsers inside one divided frame window.
 
 ## Features

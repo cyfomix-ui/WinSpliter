@@ -2,6 +2,8 @@
 
 [English README](README_EN.md)
 
+![WinSpliterのワークスペース画面](docs/images/winspliter_Title.png)
+
 WinSpliterは、Explorer、PowerShell、エディター、ブラウザーなどのWindowsアプリを、一つの大枠ウィンドウ内へ分割配置して管理するワークスペースツールです。
 
 ## 主な機能
