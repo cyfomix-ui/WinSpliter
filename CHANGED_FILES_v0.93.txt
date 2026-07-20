@@ -1,0 +1,12 @@
+Directory.Build.props
+README.md
+README_EN.md
+VERIFICATION_v0.93.txt
+WinSpliter/WinSpliter.csproj
+WinSpliter/Program.cs
+WinSpliter/SplashForm.cs
+WinSpliter/TrayApplicationContext.cs
+WinSpliter/MainForm.cs
+WinSpliter/AboutForm.cs
+WinSpliter/HelpForm.cs
+docs/IMPLEMENTATION_v0.93.md

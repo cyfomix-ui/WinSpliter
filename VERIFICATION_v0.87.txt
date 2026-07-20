@@ -1,0 +1,19 @@
+WinSpliter v0.88 verification
+
+Completed in this environment:
+- tool.json JSON parse: passed
+- unified-input/main.py py_compile: passed
+- workspace-info/main.py py_compile: passed
+- entryPoint containment and runtime paths reviewed
+- source ZIP integrity test: performed after packaging
+
+Not available in this Linux container:
+- Windows .NET SDK / PowerShell
+- Build.ps1 -Clean -Publish
+- Win32 HWND/SendInput/clipboard/mouse-hook integration test
+- real ChatGPT/Gemini pane test
+
+Run on Windows:
+  .\Build.ps1 -Clean -Publish
+Expected publish path:
+  <source>\publish\WinSpliter.exe

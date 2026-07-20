@@ -1,0 +1,17 @@
+WinSpliter v0.93 verification
+
+Static verification completed in the build container:
+- Version metadata and visible version strings aligned to v0.93 / 0.93.0.
+- NotifyIcon.ContextMenuStrip is null.
+- Right-menu population no longer occurs in Opening.
+- Left and right menus both use ShowTrayMenu.
+- AttachWindow is wrapped by an attach lifecycle counter.
+- Late attach while Minimizing/Minimized/Hidden takes the hide path and does not call SyncWindows.
+- Workspace minimize finalize is idempotent by minimize token.
+- Minimize verification is finite (0/80/200/450/900 ms).
+- Managed-window minimize does not use SW_MINIMIZE, SetForegroundWindow, BringWindowToTop or TopMost pulses.
+
+Build status in this container:
+- `dotnet` is not installed (`dotnet: command not found`).
+- Windows UI integration tests and the requested 10-20 restart/right-click cycles cannot be executed in this Linux container.
+- Run on Windows: .\Build.ps1 -Clean -Publish

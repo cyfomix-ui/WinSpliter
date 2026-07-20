@@ -1,0 +1,14 @@
+{
+  "id": "workspace-info",
+  "name": { "ja": "Workspace情報", "en": "Workspace Info" },
+  "description": { "ja": "現在のPane情報を一覧表示します", "en": "Displays current pane information" },
+  "version": "1.0.0",
+  "icon": "icon.png",
+  "type": "python",
+  "entryPoint": "main.py",
+  "arguments": [],
+  "singleInstance": true,
+  "showConsole": false,
+  "protocol": "jsonl-stdio-v1",
+  "capabilities": ["workspace.read", "pane.read"]
+}

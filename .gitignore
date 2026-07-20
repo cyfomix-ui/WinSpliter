@@ -1,0 +1,25 @@
+# .NET build output
+**/bin/
+**/obj/
+publish/
+
+# IDE and user-specific files
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Python cache
+**/__pycache__/
+*.py[cod]
+
+# Historical and generated archives
+_Okdsource/
+*.zip
+
+# OS-generated files
+.DS_Store
+Thumbs.db
+Desktop.ini

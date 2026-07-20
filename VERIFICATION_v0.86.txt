@@ -1,0 +1,25 @@
+WinSpliter v0.88 verification
+
+Implemented:
+- Removed ribbon Bitmap / DrawToBitmap animation path.
+- RibbonOverlayForm.BackgroundImage is forced to null.
+- Live controls are clipped by overlay width during animation.
+- Opening: 190 ms EaseOutCubic, 16 ms timer.
+- Closing: 150 ms EaseOutCubic, 16 ms timer.
+- Opening/Closing clicks reverse from the current width.
+- Closed overlay is hidden and reset to 0 x 0.
+- Tray left click shows the list immediately.
+- DoubleClickTime delayed single-click timer was removed.
+- Tray double-click duplicate-event guard is 180 ms.
+- Application.ThreadException logs exception type and stack trace.
+
+Checks performed in this environment:
+- Source invariant scan: PASS.
+- 100-cycle mathematical animation formula simulation: PASS.
+- Bitmap allocation in the ribbon animation path: 0.
+- ZIP creation and integrity check: PASS.
+
+Not executable in this Linux container:
+- Build.ps1 -Clean -Publish (dotnet and PowerShell are not installed).
+- Windows WinForms visual test.
+- Actual EXE path and live 100-cycle UI/GDI test.

@@ -1,0 +1,14 @@
+{
+  "id": "unified-input",
+  "name": { "ja": "統一入力", "en": "Unified Input" },
+  "description": { "ja": "複数Paneの入力欄へ同じ文章を貼り付けます", "en": "Paste the same text into multiple pane targets" },
+  "version": "1.0.0",
+  "icon": "icon.png",
+  "type": "python",
+  "entryPoint": "main.py",
+  "arguments": [],
+  "singleInstance": true,
+  "showConsole": false,
+  "protocol": "jsonl-stdio-v1",
+  "capabilities": ["workspace.read", "pane.read", "pointer.capture", "input.click", "input.paste", "input.key", "clipboard.temporary"]
+}
