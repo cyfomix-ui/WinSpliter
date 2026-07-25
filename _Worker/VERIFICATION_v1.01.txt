@@ -1,0 +1,8 @@
+WinSpliter v1.01 verification notes
+
+Static checks:
+- desiredWidth and minimumWidth use 500 device pixels within WorkingArea.
+- groupsRoot follows the available scroll viewport width without a fixed 440 logical-pixel floor.
+- fixed title bar and footer structure is unchanged.
+- settings persistence and event handlers are unchanged.
+- Windows GUI/runtime build was not available in this environment.

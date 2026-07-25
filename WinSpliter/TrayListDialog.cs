@@ -1,4 +1,4 @@
-namespace WinSpliter;
+﻿namespace WinSpliter;
 
 internal sealed class TrayListDialog<T> : Form where T : class
 {

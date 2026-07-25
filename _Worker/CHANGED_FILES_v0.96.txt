@@ -1,0 +1,18 @@
+WinSpliter v0.96 changed files
+
+- WinSpliter/SettingsForm.cs
+- WinSpliter/RoundedGroupPanel.cs
+- WinSpliter/RoundedButton.cs (new)
+- WinSpliter/ThemeColors.cs
+- WinSpliter/ThemedDialogForm.cs
+- Directory.Build.props
+- WinSpliter/WinSpliter.csproj
+- WinSpliter/MainForm.cs
+- WinSpliter/Program.cs
+- WinSpliter/TrayApplicationContext.cs
+- WinSpliter/SplashForm.cs
+- WinSpliter/AboutForm.cs
+- WinSpliter/HelpForm.cs
+- README.md
+- README_EN.md
+- _Worker/* (worker notes moved from project root)

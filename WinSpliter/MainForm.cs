@@ -361,7 +361,7 @@ internal sealed class MainForm : Form
 
         InitializeToolRail();
 
-        ApplyLayout(LayoutKind.Grid2x2);
+        ApplyConfiguredInitialPaneLayout();
 
         _initialRevealTimer.Tick += (_, _) =>
         {
@@ -568,7 +568,7 @@ internal sealed class MainForm : Form
         var name = string.IsNullOrWhiteSpace(_geometryName)
             ? L10n.T("デフォルトウィンド", "Default Window")
             : _geometryName.Trim();
-        Text = $"WinSpliter v0.93 - {name}";
+        Text = $"WinSpliter v1.03 - {name}";
     }
 
     public void ApplyRenamedGeometryName(string oldName, string newName)
@@ -1296,7 +1296,7 @@ internal sealed class MainForm : Form
     {
         ReleaseAllDockedWindows();
         foreach (var pane in _panes) pane.State.Hwnd = IntPtr.Zero;
-        ApplyLayout(LayoutKind.Grid2x2);
+        ApplyConfiguredInitialPaneLayout();
         Show();
         WindowState = FormWindowState.Normal;
         BringToFront();
@@ -2394,6 +2394,88 @@ internal sealed class MainForm : Form
         var item = new ToolStripMenuItem(text);
         item.Click += (_, _) => ApplyLayout(kind);
         menu.DropDownItems.Add(item);
+    }
+
+
+    private void ApplyConfiguredInitialPaneLayout()
+    {
+        var columns = Math.Clamp(SettingsStore.Current.InitialPaneColumns, 1, 8);
+        var rows = Math.Clamp(SettingsStore.Current.InitialPaneRows, 1, 8);
+        while (columns * rows > 8 && rows > 1) rows--;
+        while (columns * rows > 8 && columns > 1) columns--;
+        ApplyPaneGrid(columns, rows);
+    }
+
+    private void ApplyPaneGrid(int columns, int rows, IReadOnlyList<PaneState>? stateOverride = null)
+    {
+        columns = Math.Clamp(columns, 1, 8);
+        rows = Math.Clamp(rows, 1, 8);
+        var count = Math.Clamp(columns * rows, 1, 8);
+        var oldStates = stateOverride?.ToList() ?? _panes.Select(p => p.State).ToList();
+        _layoutKind = columns == 2 && rows == 2
+            ? LayoutKind.Grid2x2
+            : rows == 1 ? ColumnsKind(Math.Max(2, columns))
+            : columns == 1 ? RowsKind(Math.Max(2, rows))
+            : LayoutKind.Grid2x2;
+        _maximizedPane = null;
+
+        _layoutHost.SuspendLayout();
+        _layoutHost.Controls.Clear();
+        _panes.Clear();
+        _splitters.Clear();
+
+        for (var i = 0; i < count; i++)
+        {
+            var state = i < oldStates.Count
+                ? oldStates[i]
+                : new PaneState { Index = i, ColorArgb = PaneColors[i % PaneColors.Length], Label = $"Pane {i + 1}" };
+            state.Index = i;
+            _panes.Add(CreatePane(state));
+        }
+
+        Control root = count == 1
+            ? _panes[0]
+            : BuildConfiguredGrid(_panes, columns, rows);
+        _layoutHost.Controls.Add(root);
+        root.Dock = DockStyle.Fill;
+        _layoutHost.ResumeLayout(true);
+        SelectPane(_panes[0]);
+        SyncWindows();
+        AppLog.Write(LogLevel.Information, $"Initial pane layout applied: columns={columns}, rows={rows}, panes={count}");
+    }
+
+    private Control BuildConfiguredGrid(IReadOnlyList<DockPane> panes, int columns, int rows)
+    {
+        if (columns <= 1) return BuildLinearLayout(panes, Orientation.Horizontal);
+        if (rows <= 1) return BuildLinearLayout(panes, Orientation.Vertical);
+
+        var columnControls = new List<Control>();
+        for (var column = 0; column < columns; column++)
+        {
+            var columnPanes = new List<DockPane>();
+            for (var row = 0; row < rows; row++)
+            {
+                var index = row * columns + column;
+                if (index < panes.Count) columnPanes.Add(panes[index]);
+            }
+            if (columnPanes.Count > 0)
+                columnControls.Add(columnPanes.Count == 1
+                    ? columnPanes[0]
+                    : BuildLinearLayout(columnPanes, Orientation.Horizontal));
+        }
+        return columnControls.Count == 1
+            ? columnControls[0]
+            : BuildLinearControls(columnControls, Orientation.Vertical);
+    }
+
+    private Control BuildLinearControls(IReadOnlyList<Control> controls, Orientation orientation)
+    {
+        if (controls.Count == 1) return controls[0];
+        var split = NewSplitter(orientation);
+        split.SplitRatio = 1f / controls.Count;
+        split.Panel1.Controls.Add(controls[0]);
+        split.Panel2.Controls.Add(BuildLinearControls(controls.Skip(1).ToList(), orientation));
+        return split;
     }
 
     private void ApplyLayout(LayoutKind kind, IReadOnlyList<float>? savedRatios = null, IReadOnlyList<PaneState>? stateOverride = null)

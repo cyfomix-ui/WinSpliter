@@ -1,0 +1,9 @@
+WinSpliter v0.97 verification notes
+
+- Initial pane columns/rows default to 2x2 for old settings files.
+- Values are clamped to 1..8 and product is limited to 8.
+- New workspace creation applies the configured pane grid.
+- Settings footer remains outside the scrolling area.
+- Python label is a fixed single-line label; browse button text is "...".
+- External tool buttons are measured and right aligned.
+- Windows GUI/DPI runtime verification requires a Windows desktop environment.

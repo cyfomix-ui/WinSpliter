@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 
 namespace WinSpliter;
@@ -17,6 +17,8 @@ internal sealed class AppSettings
     public int MaxWorkspaceWindows { get; set; } = 4;
     public int NewWindowWidth { get; set; } = 2550;
     public int NewWindowHeight { get; set; } = 1440;
+    public int InitialPaneColumns { get; set; } = 2;
+    public int InitialPaneRows { get; set; } = 2;
     public bool EnableOwnerBinding { get; set; } = true;
     public string PythonExecutable { get; set; } = "";
     public Dictionary<string, string> ScriptToolApprovals { get; set; } = new();
@@ -49,6 +51,14 @@ internal static class SettingsStore
         Current.MaxWorkspaceWindows = Math.Clamp(Current.MaxWorkspaceWindows, 1, 8);
         Current.NewWindowWidth = Math.Clamp(Current.NewWindowWidth, 700, 7680);
         Current.NewWindowHeight = Math.Clamp(Current.NewWindowHeight, 450, 4320);
+        Current.InitialPaneColumns = Math.Clamp(Current.InitialPaneColumns, 1, 8);
+        Current.InitialPaneRows = Math.Clamp(Current.InitialPaneRows, 1, 8);
+        if (Current.InitialPaneColumns * Current.InitialPaneRows > 8)
+        {
+            // Old settings have no pane-grid keys and deserialize to the 2x2 defaults.
+            // Invalid future/manual values are reduced without preventing startup.
+            Current.InitialPaneRows = Math.Max(1, 8 / Current.InitialPaneColumns);
+        }
         Current.ScriptToolApprovals ??= new();
         L10n.Configure(Current.Language);
     }

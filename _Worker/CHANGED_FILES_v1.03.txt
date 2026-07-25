@@ -1,0 +1,9 @@
+WinSpliter v1.03 changed files
+
+- WinSpliter/SettingsForm.cs
+- WinSpliter/PaddedNumericUpDown.cs (new)
+- Directory.Build.props
+- WinSpliter/WinSpliter.csproj
+- Version display files and README files
+
+NumericUpDown edit fields now use DPI-aware 2px logical left/right text margins.

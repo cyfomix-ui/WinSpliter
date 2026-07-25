@@ -1,0 +1,17 @@
+WinSpliter v0.94 changed files
+
+Directory.Build.props
+README.md
+README_EN.md
+WinSpliter/WinSpliter.csproj
+WinSpliter/Program.cs
+WinSpliter/SplashForm.cs
+WinSpliter/TrayApplicationContext.cs
+WinSpliter/MainForm.cs
+WinSpliter/AboutForm.cs
+WinSpliter/HelpForm.cs
+WinSpliter/SettingsForm.cs
+WinSpliter/ThemedDialogForm.cs
+WinSpliter/ThemeColors.cs
+docs/IMPLEMENTATION_v0.94.md
+CHANGED_FILES_v0.94.txt

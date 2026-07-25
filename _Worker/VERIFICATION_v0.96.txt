@@ -1,0 +1,8 @@
+WinSpliter v0.96 static verification
+
+- Settings footer remains outside the scrolling content host.
+- AcceptButton and CancelButton bindings remain active.
+- SettingsStore load/save keys and formats are unchanged.
+- All normal Settings buttons use RoundedButton.
+- Root contains no CHANGED_FILES*.txt or VERIFICATION*.txt.
+- .NET SDK and Windows GUI are unavailable in this environment; Windows build and DPI screenshots were not executed.

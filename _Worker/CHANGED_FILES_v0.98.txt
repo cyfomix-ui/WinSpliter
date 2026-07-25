@@ -1,0 +1,21 @@
+WinSpliter v0.98 changed files
+
+- WinSpliter/SettingsForm.cs
+- Directory.Build.props
+- WinSpliter/WinSpliter.csproj
+- WinSpliter/Program.cs
+- WinSpliter/MainForm.cs
+- WinSpliter/TrayApplicationContext.cs
+- WinSpliter/SplashForm.cs
+- WinSpliter/AboutForm.cs
+- WinSpliter/HelpForm.cs
+- README.md
+- README_EN.md
+
+Layout changes:
+- Reduced settings minimum width from 620 to 500 logical pixels.
+- Reduced initial width from 700 to 610 logical pixels.
+- Replaced fixed 285-pixel Python path column with a flexible percent column and 120-pixel minimum.
+- Reduced footer height and padding.
+- Removed forced 600-pixel minimum desired height.
+- Reduced footer button columns.

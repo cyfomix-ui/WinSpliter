@@ -1,0 +1,14 @@
+WinSpliter v0.92 verification
+
+Completed in the Linux build workspace:
+- Source ZIP extracted and patched.
+- Version strings and assembly metadata aligned to 0.92.0 / v0.92.
+- Static structural checks: balanced braces and parentheses.
+- Confirmed no managed-window SW_MINIMIZE path was introduced.
+- Confirmed minimize flow uses SW_HIDE and restore uses SW_SHOWNOACTIVATE/SWP_SHOWWINDOW.
+- Confirmed finite minimize verification passes only.
+
+Not executable in this environment:
+- Build.ps1 -Clean -Publish (PowerShell and .NET SDK are not installed).
+- Windows GUI integration tests with Codex, Chrome, Explorer, and PowerShell.
+- Therefore no tested EXE path is available from this environment.

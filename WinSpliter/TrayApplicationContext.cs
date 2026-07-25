@@ -60,7 +60,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         tray = new NotifyIcon
         {
             Icon = trayIcon,
-            Text = "WinSpliter v0.93",
+            Text = "WinSpliter v1.03",
             Visible = true,
             ContextMenuStrip = null
         };

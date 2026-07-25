@@ -1,9 +1,9 @@
 ﻿<Project>
   <PropertyGroup>
-    <Version>0.93.0</Version>
-    <AssemblyVersion>0.93.0.0</AssemblyVersion>
-    <FileVersion>0.93.0.0</FileVersion>
-    <InformationalVersion>0.93.0</InformationalVersion>
+    <Version>1.03.0</Version>
+    <AssemblyVersion>1.03.0.0</AssemblyVersion>
+    <FileVersion>1.03.0.0</FileVersion>
+    <InformationalVersion>1.03.0</InformationalVersion>
     <Authors>cyfomix-ui</Authors>
     <Product>WinSpliter</Product>
   </PropertyGroup>

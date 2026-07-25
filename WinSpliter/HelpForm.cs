@@ -86,7 +86,7 @@ th,td{border:1px solid #4a4a52;padding:10px 12px;text-align:left;vertical-align:
 th{background:#303037;color:#ffd700;}
 code,kbd{font-family:Consolas,monospace;background:#323238;color:#ffffff;padding:2px 6px;border-radius:3px;}
 .note{background:#28282e;border-left:4px solid #ffd700;padding:12px 15px;margin:18px 0;}
-</style></head><body><main><h1>WinSpliter v0.93 — {{title}}</h1>{{body}}</main></body></html>
+</style></head><body><main><h1>WinSpliter v1.03 — {{title}}</h1>{{body}}</main></body></html>
 """;
     }
 

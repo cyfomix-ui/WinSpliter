@@ -1,0 +1,9 @@
+WinSpliter v0.98 static verification
+
+- Settings footer remains outside the scrolling area.
+- Python executable row can shrink horizontally.
+- External tool buttons remain right aligned and autosized from text.
+- Minimum window width is reduced.
+- Initial height follows content height with a compact lower bound.
+- Settings keys and save/load handlers are unchanged.
+- Windows GUI and dotnet build were not available in this environment.

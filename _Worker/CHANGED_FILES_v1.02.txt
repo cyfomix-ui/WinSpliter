@@ -1,0 +1,7 @@
+WinSpliter v1.02 changed files
+
+- WinSpliter/SettingsForm.cs
+  - Initial client width changed from 500 to 600 pixels.
+  - Desired initial width changed from 500 to 600 pixels.
+  - Minimum width remains 500 pixels so the dialog can still be narrowed manually.
+- Version metadata and visible version strings updated from v1.01 to v1.02.

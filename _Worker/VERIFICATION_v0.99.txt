@@ -1,0 +1,8 @@
+WinSpliter v0.99 verification notes
+
+- SettingsForm initial ClientSize width: 500 logical pixels.
+- WorkingArea desired width: 500 logical pixels.
+- Minimum width: 500 logical pixels.
+- Existing DPI scaling and WorkingArea clamping remain unchanged.
+- No setting keys or save/load behavior changed.
+- Build not run in this Linux environment.

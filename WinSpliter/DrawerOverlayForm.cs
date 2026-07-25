@@ -1,4 +1,4 @@
-namespace WinSpliter;
+﻿namespace WinSpliter;
 
 /// <summary>
 /// Hosts the tool drawer in its own top-level overlay window.

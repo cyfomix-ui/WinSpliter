@@ -1,0 +1,12 @@
+WinSpliter v0.99
+
+Changed files:
+- WinSpliter/SettingsForm.cs
+- Directory.Build.props
+- WinSpliter/WinSpliter.csproj
+- Current version display files and README files
+
+Change:
+- Settings dialog initial client width changed from 610 to 500 logical pixels.
+- WorkingArea sizing desired width changed from 610 to 500 logical pixels.
+- Minimum width remains 500 logical pixels.

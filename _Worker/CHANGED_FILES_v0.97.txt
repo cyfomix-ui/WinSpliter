@@ -1,0 +1,8 @@
+WinSpliter v0.97 changed files
+
+- WinSpliter/SettingsForm.cs
+- WinSpliter/AppInfrastructure.cs
+- WinSpliter/MainForm.cs
+- WinSpliter/RoundedButton.cs
+- WinSpliter/RoundedGroupPanel.cs
+- Version display and README files

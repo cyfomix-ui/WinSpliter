@@ -1,0 +1,3 @@
+WinSpliter/SettingsForm.cs
+WinSpliter/ThemedDialogForm.cs
+WinSpliter/ThemeColors.cs

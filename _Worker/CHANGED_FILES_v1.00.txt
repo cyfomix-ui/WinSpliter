@@ -1,0 +1,7 @@
+WinSpliter v1.00 changed files
+
+- WinSpliter/SettingsForm.cs
+  - Python path field minimum width: 80 logical px
+  - Python path field initial/maximum width: 120 logical px
+  - Removed the leading spacer before Tools folder / reload / test buttons
+- Version metadata and display files updated to v1.00

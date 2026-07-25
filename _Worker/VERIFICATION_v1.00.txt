@@ -1,0 +1,6 @@
+WinSpliter v1.00 static verification
+
+- Python path column starts at 120 logical px and shrinks no lower than 80 logical px.
+- The first column in the external-tool button row is absolute 0 px.
+- Existing browse, test, reload, settings save/load behavior is unchanged.
+- Build was not executed in this Linux environment.

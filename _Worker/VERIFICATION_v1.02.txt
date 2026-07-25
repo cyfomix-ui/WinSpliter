@@ -1,0 +1,7 @@
+WinSpliter v1.02 verification notes
+
+- Settings dialog initial width is 600 pixels.
+- Settings dialog minimum width remains 500 pixels.
+- New window size X/Y fields therefore receive 100 additional pixels at initial display.
+- Existing settings persistence and control event handlers were not changed.
+- Build was not run in this Linux environment because the Windows .NET SDK/GUI runtime is unavailable.
