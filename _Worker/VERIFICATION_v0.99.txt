@@ -1,4 +1,4 @@
-WinSpliter v0.99 verification notes
+﻿WinSpliter v0.99 verification notes
 
 - SettingsForm initial ClientSize width: 500 logical pixels.
 - WorkingArea desired width: 500 logical pixels.

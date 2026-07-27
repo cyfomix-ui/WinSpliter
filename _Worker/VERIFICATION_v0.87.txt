@@ -1,4 +1,4 @@
-WinSpliter v0.88 verification
+﻿WinSpliter v0.88 verification
 
 Completed in this environment:
 - tool.json JSON parse: passed

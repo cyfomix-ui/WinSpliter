@@ -1,4 +1,4 @@
-# WinSpliter v0.85 Ribbon Overlay follow / expanded border
+﻿# WinSpliter v0.85 Ribbon Overlay follow / expanded border
 
 - RibbonOverlayForm follows MainForm move, resize, native WINDOWPOS, DPI and restore changes.
 - Ribbon position calculation is centralized and clamped to the active monitor WorkingArea.

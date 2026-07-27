@@ -1,4 +1,4 @@
-Directory.Build.props
+﻿Directory.Build.props
 README.md
 README_EN.md
 VERIFICATION_v0.93.txt

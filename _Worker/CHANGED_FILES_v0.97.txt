@@ -1,4 +1,4 @@
-WinSpliter v0.97 changed files
+﻿WinSpliter v0.97 changed files
 
 - WinSpliter/SettingsForm.cs
 - WinSpliter/AppInfrastructure.cs

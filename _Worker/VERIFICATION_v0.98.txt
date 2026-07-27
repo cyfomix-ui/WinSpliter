@@ -1,4 +1,4 @@
-WinSpliter v0.98 static verification
+﻿WinSpliter v0.98 static verification
 
 - Settings footer remains outside the scrolling area.
 - Python executable row can shrink horizontally.

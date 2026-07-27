@@ -24,7 +24,7 @@ internal sealed class SplashForm : Form
             Controls.Add(new Label
             {
                 Dock = DockStyle.Fill,
-                Text = "WinSpliter v1.03",
+                Text = "WinSpliter v1.16",
                 Font = new Font("Segoe UI", 42, FontStyle.Bold),
                 ForeColor = Color.Gold,
                 BackColor = Color.FromArgb(22, 22, 24),
@@ -35,7 +35,7 @@ internal sealed class SplashForm : Form
         Controls.Add(new Label
         {
             AutoSize = true,
-            Text = "v1.03",
+            Text = "v1.16",
             Font = new Font("Segoe UI", 14, FontStyle.Bold),
             ForeColor = Color.White,
             BackColor = Color.Transparent,

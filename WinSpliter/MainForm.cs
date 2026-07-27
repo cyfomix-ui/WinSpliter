@@ -15,8 +15,10 @@ internal sealed class MainForm : Form
 
     internal IntPtr[] GetWorkspaceManagedHandles() => GetManagedWindowHandlesInPaneOrder();
 
+    internal IntPtr[] GetWorkspaceBackingHandles() => GetBackingWindowHandlesInPaneOrder();
+
     internal IntPtr[] GetWorkspaceMajorHandlesInVisualOrder() =>
-        [.. GetManagedWindowHandlesInPaneOrder(), Handle];
+        [.. GetManagedWindowHandlesInPaneOrder(), Handle, .. GetBackingWindowHandlesInPaneOrder()];
 
     internal bool OwnsWorkspaceMajorWindow(IntPtr hwnd)
     {
@@ -24,6 +26,7 @@ internal sealed class MainForm : Form
         var root = NativeMethods.GetAncestor(hwnd, NativeMethods.GA_ROOT);
         if (root == IntPtr.Zero) root = hwnd;
         if (root == Handle) return true;
+        if (GetBackingWindowHandlesInPaneOrder().Any(backing => backing == root)) return true;
         return GetManagedWindowHandlesInPaneOrder().Any(managed =>
             NativeMethods.GetAncestor(managed, NativeMethods.GA_ROOT) == root);
     }
@@ -31,10 +34,19 @@ internal sealed class MainForm : Form
     internal int CountWorkspaceInternalBehindFailures()
     {
         var failures = 0;
-        foreach (var hwnd in GetManagedWindowHandlesInPaneOrder())
+        foreach (var entry in GetManagedEntriesInPaneOrder())
         {
+            var hwnd = entry.Hwnd;
             if (!NativeMethods.IsWindow(hwnd) || !NativeMethods.IsWindowVisible(hwnd) ||
                 NativeMethods.IsIconic(hwnd) || IsWindowBehindFrame(hwnd))
+            {
+                failures++;
+                continue;
+            }
+
+            if (_paneBackings.TryGetValue(entry.Pane.State.Index, out var backing) &&
+                backing.IsHandleCreated && backing.Visible &&
+                (!IsWindowAbove(hwnd, Handle) || !IsWindowAbove(Handle, backing.Handle)))
                 failures++;
         }
         return failures;
@@ -119,6 +131,7 @@ internal sealed class MainForm : Form
     private const int RibbonOverlayHeight = 78;
     private readonly Panel _layoutHost = new() { Dock = DockStyle.Fill, BackColor = WorkspaceBackColor };
     private readonly List<ProportionalSplitContainer> _splitters = [];
+    private readonly Dictionary<int, PaneBackingWindow> _paneBackings = [];
     private readonly System.Windows.Forms.Timer _initialRevealTimer = new() { Interval = 80 };
 
     private enum InitialRevealReason
@@ -523,6 +536,7 @@ internal sealed class MainForm : Form
         FormClosed += (_, _) =>
         {
             WorkspaceZOrderManager.Unregister(this);
+            DisposePaneBackingWindows();
             lock (GlobalZOrderGate)
             {
                 foreach (var hwnd in GlobalWindowOwners
@@ -568,7 +582,7 @@ internal sealed class MainForm : Form
         var name = string.IsNullOrWhiteSpace(_geometryName)
             ? L10n.T("デフォルトウィンド", "Default Window")
             : _geometryName.Trim();
-        Text = $"WinSpliter v1.03 - {name}";
+        Text = $"WinSpliter v1.16 - {name}";
     }
 
     public void ApplyRenamedGeometryName(string oldName, string newName)
@@ -848,13 +862,17 @@ internal sealed class MainForm : Form
 
         // The final layout can differ from the rectangles used immediately after
         // AttachWindow. Force one coordinate-only synchronization here. It neither
-        // activates nor changes Z order.
+        // activates nor changes Z order. Do not create/show backing windows or cut
+        // Region holes while session restore is still in progress: an owned backing
+        // window can otherwise temporarily remain above a managed application until
+        // the first frame move triggers the normal SyncWindows path.
         ForceSessionRestoreBoundsSync();
-        UpdateManagedPaneWindowRegion("SessionRestoreCompleted");
+        HidePaneBackingWindows();
 
         // Normal Move/Resize/Attach synchronization remained suppressed until the
-        // safe frame bounds and final pane rectangles were applied. The dedicated
-        // startup Z-order path may now run without enabling ordinary foreground repair.
+        // safe frame bounds and final pane rectangles were applied. Enable ordinary
+        // ordering first, then establish the managed/frame stack, and only afterwards
+        // reveal each backing surface below its corresponding managed HWND.
         _sessionRestoreInProgress = false;
 
         AppLog.Write(LogLevel.Information,
@@ -864,6 +882,7 @@ internal sealed class MainForm : Form
         {
             WorkspaceZOrderManager.RequestActivate(
                 this, WorkspaceActivationReason.SessionRestoreCompleted, activateFrame: false);
+            RepairManagedWindowsAfterSessionRestore(establishFullStack: true);
         }
         else
         {
@@ -871,6 +890,19 @@ internal sealed class MainForm : Form
             // frame, but they must not claim process-wide foreground ownership.
             RepairManagedWindowsAfterSessionRestore(establishFullStack: true);
         }
+
+        // This is the ordering pass that previously happened only after the user moved
+        // the frame. It places every managed HWND at its final pane rectangle, then
+        // places every managed HWND above the opaque MainForm, then places each
+        // PaneBackingWindow below MainForm. Region holes are applied only after this
+        // pass has completed, so the backing remains visible through a hole without
+        // ever being able to cover the managed application.
+        var restoreSync = SyncWindows(forceBoundsValidation: true);
+        UpdateManagedPaneWindowRegion("SessionRestoreVisualFinalize");
+        AppLog.Write(LogLevel.Information,
+            $"Session restore visual finalize: frame=0x{Handle.ToInt64():X}, managed={restoreSync.Count}, " +
+            $"backingsVisible={_paneBackings.Values.Count(b => !b.IsDisposed && b.Visible)}, " +
+            $"z={DescribeFullZOrder(GetManagedWindowHandlesInPaneOrder())}");
     }
 
     /// <summary>
@@ -1023,6 +1055,82 @@ internal sealed class MainForm : Form
 
     private IntPtr[] GetManagedWindowHandlesInPaneOrder() =>
         GetManagedEntriesInPaneOrder().Select(x => x.Hwnd).ToArray();
+
+    private IntPtr[] GetBackingWindowHandlesInPaneOrder() =>
+        _panes.Where(p => p.Visible && p.State.Hwnd != IntPtr.Zero && NativeMethods.IsWindow(p.State.Hwnd))
+            .OrderBy(p => p.State.Index)
+            .Select(p => _paneBackings.TryGetValue(p.State.Index, out var backing) &&
+                         backing.IsHandleCreated && !backing.IsDisposed && backing.Visible ? backing.Handle : IntPtr.Zero)
+            .Where(hwnd => hwnd != IntPtr.Zero && NativeMethods.IsWindow(hwnd))
+            .ToArray();
+
+    private PaneBackingWindow EnsurePaneBackingWindow(DockPane pane)
+    {
+        if (InvokeRequired)
+        {
+            AppLog.Write(LogLevel.Warning,
+                $"Pane backing marshaled to UI thread: pane={pane.State.Index}, callerThread={Environment.CurrentManagedThreadId}");
+            return (PaneBackingWindow)Invoke(new Func<PaneBackingWindow>(() => EnsurePaneBackingWindow(pane)));
+        }
+
+        if (_paneBackings.TryGetValue(pane.State.Index, out var existing) && !existing.IsDisposed)
+            return existing;
+
+        var backing = new PaneBackingWindow(pane.State.Index);
+        _paneBackings[pane.State.Index] = backing;
+        // Do not make the backing surface an owned window of MainForm. USER32 can
+        // regroup owned windows when several panes finish restoring. The backing is a
+        // non-activating tool window and its Z position is controlled only by
+        // SetWindowPos below MainForm. The MainForm Region hole reveals it only where
+        // a managed application is expected.
+        backing.Show();
+        backing.Hide();
+        AppLog.Write(LogLevel.Information,
+            $"Pane backing created: pane={pane.State.Index}, backing=0x{backing.Handle.ToInt64():X}, uiThread={Environment.CurrentManagedThreadId}");
+        return backing;
+    }
+
+    private void DisposePaneBackingWindows()
+    {
+        if (InvokeRequired)
+        {
+            try { Invoke((Action)DisposePaneBackingWindows); } catch (InvalidOperationException) { }
+            return;
+        }
+
+        foreach (var backing in _paneBackings.Values.ToArray())
+        {
+            try { backing.Close(); } catch { }
+            backing.Dispose();
+        }
+        _paneBackings.Clear();
+    }
+
+    private void HidePaneBackingWindows()
+    {
+        if (InvokeRequired)
+        {
+            try { BeginInvoke((Action)HidePaneBackingWindows); } catch (InvalidOperationException) { }
+            return;
+        }
+
+        foreach (var backing in _paneBackings.Values)
+            if (!backing.IsDisposed) backing.Hide();
+    }
+
+    private static bool IsWindowAbove(IntPtr upper, IntPtr lower)
+    {
+        if (upper == IntPtr.Zero || lower == IntPtr.Zero || upper == lower) return false;
+        var cursor = NativeMethods.GetWindow(IntPtr.Zero, NativeMethods.GW_HWNDFIRST);
+        var guard = 0;
+        while (cursor != IntPtr.Zero && guard++ < 4096)
+        {
+            if (cursor == upper) return true;
+            if (cursor == lower) return false;
+            cursor = NativeMethods.GetWindow(cursor, NativeMethods.GW_HWNDNEXT);
+        }
+        return false;
+    }
 
     private List<IntPtr> CaptureZOrderSnapshot(IEnumerable<IntPtr> managedWindows)
     {
@@ -1397,10 +1505,13 @@ internal sealed class MainForm : Form
 
     private void DisableManagedPaneRegion()
     {
+        if (IsDisposed || Disposing) return;
+        var replacement = new Region(new Rectangle(0, 0, Math.Max(1, Width), Math.Max(1, Height)));
         var old = Region;
-        Region = null;
+        Region = replacement;
         old?.Dispose();
         _lastManagedRegionSignature = string.Empty;
+        HidePaneBackingWindows();
     }
 
     private void HideManagedWindowsForWorkspaceMinimize(long token)
@@ -3009,7 +3120,11 @@ internal sealed class MainForm : Form
             pane.State.ProcessName = process.ProcessName;
             try { pane.State.ExecutablePath = process.MainModule?.FileName ?? ""; } catch { pane.State.ExecutablePath = ""; }
             if (process.ProcessName.Equals("explorer", StringComparison.OrdinalIgnoreCase))
-                pane.State.ExplorerPath = ExplorerHelper.TryGetFolderPath(hwnd);
+            {
+                var detectedExplorerPath = ExplorerHelper.TryGetFolderPath(hwnd);
+                if (!string.IsNullOrWhiteSpace(detectedExplorerPath))
+                    pane.State.ExplorerPath = detectedExplorerPath;
+            }
             else if (IsPowerShellLikeProcess(process.ProcessName))
                 pane.State.PowerShellWorkingDirectory = TryDetectPowerShellWorkingDirectory(hwnd, pane.State.PowerShellWorkingDirectory);
         }
@@ -3147,21 +3262,11 @@ internal sealed class MainForm : Form
 
     private static string TryDetectPowerShellWorkingDirectory(IntPtr hwnd, string fallback)
     {
-        // Windows does not expose another process' current directory through a
-        // stable public API. Some console hosts include it in their title, so use
-        // that when available and otherwise preserve the last known value.
-        var title = NativeMethods.WindowTitle(hwnd);
-        if (!string.IsNullOrWhiteSpace(title))
-        {
-            foreach (var token in title.Split(['[', ']', '—', '-', '|'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
-            {
-                var candidate = token.Trim().Trim('"');
-                if (candidate.Length >= 3 && candidate[1] == ':' &&
-                    (candidate[2] == '\\' || candidate[2] == '/') && Directory.Exists(candidate))
-                    return Path.GetFullPath(candidate);
-            }
-        }
-        return Directory.Exists(fallback) ? fallback : string.Empty;
+        var detected = PowerShellWorkingDirectoryHelper.TryGetForWindow(hwnd, fallback, out var reason);
+        AppLog.Write(string.IsNullOrWhiteSpace(detected) ? LogLevel.Warning : LogLevel.Information,
+            $"PowerShell working directory detection: hwnd=0x{hwnd.ToInt64():X}, " +
+            $"directory={detected}, reason={reason}, fallback={fallback}");
+        return detected;
     }
 
     private static void PositionDialogOverPane(Form dialog, DockPane pane)
@@ -3197,6 +3302,8 @@ internal sealed class MainForm : Form
         {
             pane.State.Hwnd = IntPtr.Zero;
             pane.RefreshCaption();
+            if (_paneBackings.TryGetValue(pane.State.Index, out var backing) && !backing.IsDisposed)
+                backing.Hide();
         }
         ScheduleManagedPaneRegionUpdate("Detach");
     }
@@ -3230,6 +3337,14 @@ internal sealed class MainForm : Form
 
     private IReadOnlyList<ManagedWindowSyncResult> SyncWindows(bool forceBoundsValidation = false)
     {
+        if (InvokeRequired)
+        {
+            AppLog.Write(LogLevel.Warning,
+                $"SyncWindows marshaled to UI thread: callerThread={Environment.CurrentManagedThreadId}");
+            return (IReadOnlyList<ManagedWindowSyncResult>)Invoke(
+                new Func<IReadOnlyList<ManagedWindowSyncResult>>(() => SyncWindows(forceBoundsValidation)));
+        }
+
         var results = new List<ManagedWindowSyncResult>();
         if (!CanShowOrArrangeManagedWindows || _sessionRestoreInProgress || _internalMove || _modalDepth > 0 ||
             WindowState == FormWindowState.Minimized || !Visible || !IsHandleCreated)
@@ -3250,6 +3365,8 @@ internal sealed class MainForm : Form
                     pane.State.Hwnd = IntPtr.Zero;
                     pane.State.WindowTitle = string.Empty;
                     pane.RefreshCaption();
+                    if (_paneBackings.TryGetValue(pane.State.Index, out var invalidBacking) && !invalidBacking.IsDisposed)
+                        invalidBacking.Hide();
                     regionChanged = true;
                     continue;
                 }
@@ -3260,6 +3377,12 @@ internal sealed class MainForm : Form
                     NativeMethods.ShowWindow(hwnd, NativeMethods.SW_RESTORE);
 
                 var targetBounds = GetManagedContentRectangleScreen(pane);
+                var backing = EnsurePaneBackingWindow(pane);
+                backing.Bounds = targetBounds;
+                if (!backing.Visible) backing.Show();
+                NativeMethods.SetWindowPos(backing.Handle, Handle,
+                    targetBounds.Left, targetBounds.Top, targetBounds.Width, targetBounds.Height,
+                    NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_SHOWWINDOW);
                 NativeMethods.GetWindowRect(hwnd, out var beforeRect);
                 var actualBefore = RectToRectangle(beforeRect);
                 var visibleBefore = NativeMethods.IsWindowVisible(hwnd);
@@ -3282,6 +3405,10 @@ internal sealed class MainForm : Form
                     if (apiResult && runtime is not null)
                         runtime.LastAppliedBounds = targetBounds;
                 }
+
+                NativeMethods.SetWindowPos(backing.Handle, Handle,
+                    targetBounds.Left, targetBounds.Top, targetBounds.Width, targetBounds.Height,
+                    NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_SHOWWINDOW);
 
                 NativeMethods.GetWindowRect(hwnd, out var afterRect);
                 var actualAfter = RectToRectangle(afterRect);
@@ -3309,6 +3436,8 @@ internal sealed class MainForm : Form
 
         if (regionChanged)
             ScheduleManagedPaneRegionUpdate("ManagedWindowLost");
+        else if (results.Count > 0)
+            ScheduleManagedPaneRegionUpdate("SyncWindowsCompleted");
         return results;
     }
 
@@ -3346,13 +3475,38 @@ internal sealed class MainForm : Form
 
     private void UpdateManagedPaneWindowRegion(string reason)
     {
+        if (InvokeRequired)
+        {
+            AppLog.Write(LogLevel.Warning,
+                $"Managed pane region marshaled to UI thread: reason={reason}, callerThread={Environment.CurrentManagedThreadId}");
+            try { BeginInvoke((Action)(() => UpdateManagedPaneWindowRegion(reason))); }
+            catch (InvalidOperationException) { }
+            return;
+        }
+
         if (IsDisposed || Disposing || !IsHandleCreated || !CanShowOrArrangeManagedWindows)
             return;
 
+        if (_sessionRestoreInProgress)
+        {
+            AppLog.Write(LogLevel.Debug,
+                $"Managed pane region deferred during session restore: reason={reason}, frame=0x{Handle.ToInt64():X}");
+            return;
+        }
+
+        // Form.Region is a top-level window region, so screen rectangles are converted
+        // from the physical window origin (Bounds.Location). Log the client origin as a
+        // separate diagnostic and never mix it into the Region conversion.
         var windowBounds = Bounds;
-        var fullRegion = new Region(new Rectangle(0, 0, Math.Max(1, Width), Math.Max(1, Height)));
+        var clientOrigin = PointToScreen(Point.Empty);
+        var regionBounds = new Rectangle(0, 0, Math.Max(1, Width), Math.Max(1, Height));
+        var fullRegion = new Region(regionBounds);
         var excluded = new List<string>();
+        var splitterScreens = GetSplitterRectanglesScreen();
+        var activeBackingPanes = new HashSet<int>();
         var count = 0;
+        var guard = Math.Max(1, DeviceDpi / 96);
+
         foreach (var pane in _panes.Where(p => p.Visible))
         {
             var hwnd = pane.State.Hwnd;
@@ -3363,44 +3517,132 @@ internal sealed class MainForm : Form
                 !_dockedRuntime.TryGetValue(hwnd, out var runtime))
                 continue;
 
-            var screenRect = GetManagedContentRectangleScreen(pane);
+            var targetRect = GetManagedContentRectangleScreen(pane);
             if (!NativeMethods.GetWindowRect(hwnd, out var actualRectNative))
                 continue;
             var actualRect = RectToRectangle(actualRectNative);
-            if (!actualRect.IntersectsWith(screenRect))
+            var visibleIntersection = Rectangle.Intersect(targetRect, actualRect);
+            if (visibleIntersection.Width <= guard * 2 || visibleIntersection.Height <= guard * 2)
                 continue;
             if (runtime.OwnerBindingApplied &&
                 NativeMethods.GetWindowLongPtr(hwnd, NativeMethods.GWLP_HWNDPARENT) != Handle)
                 continue;
 
-            var windowRect = new Rectangle(
-                screenRect.Left - windowBounds.Left,
-                screenRect.Top - windowBounds.Top,
-                screenRect.Width,
-                screenRect.Height);
-            windowRect.Intersect(new Rectangle(0, 0, Width, Height));
-            if (windowRect.Width <= 0 || windowRect.Height <= 0)
+            // Leave a DPI-scaled black guard band inside every managed edge. The backing
+            // HWND fills the hole below the managed app, while this band protects rounding
+            // differences and DWM/non-client edge variations.
+            visibleIntersection.Inflate(-guard, -guard);
+            if (visibleIntersection.Width <= 0 || visibleIntersection.Height <= 0)
                 continue;
 
-            fullRegion.Exclude(windowRect);
+            var regionRect = new Rectangle(
+                visibleIntersection.Left - windowBounds.Left,
+                visibleIntersection.Top - windowBounds.Top,
+                visibleIntersection.Width,
+                visibleIntersection.Height);
+            regionRect.Intersect(regionBounds);
+            if (regionRect.Width <= 0 || regionRect.Height <= 0)
+                continue;
+
+            using var paneHole = new Region(regionRect);
+            var splitterOverlap = false;
+            foreach (var splitterScreen in splitterScreens)
+            {
+                var overlapScreen = Rectangle.Intersect(visibleIntersection, splitterScreen);
+                if (overlapScreen.Width <= 0 || overlapScreen.Height <= 0) continue;
+                splitterOverlap = true;
+                var overlapRegion = new Rectangle(
+                    overlapScreen.Left - windowBounds.Left,
+                    overlapScreen.Top - windowBounds.Top,
+                    overlapScreen.Width,
+                    overlapScreen.Height);
+                paneHole.Exclude(overlapRegion);
+            }
+            fullRegion.Exclude(paneHole);
+
+            var backing = EnsurePaneBackingWindow(pane);
+            activeBackingPanes.Add(pane.State.Index);
+            backing.Bounds = targetRect;
+            if (!backing.Visible) backing.Show();
+            NativeMethods.SetWindowPos(backing.Handle, Handle,
+                targetRect.Left, targetRect.Top, targetRect.Width, targetRect.Height,
+                NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_SHOWWINDOW);
+
+            var center = new NativeMethods.POINT
+            {
+                X = visibleIntersection.Left + visibleIntersection.Width / 2,
+                Y = visibleIntersection.Top + visibleIntersection.Height / 2
+            };
+            var centerHit = NativeMethods.WindowFromPoint(center);
+            var managedAboveBacking = IsWindowAbove(hwnd, backing.Handle);
+            var frameAboveBacking = IsWindowAbove(Handle, backing.Handle);
+            var managedBehindFrame = IsWindowBehindFrame(hwnd);
+
             count++;
-            excluded.Add($"pane={pane.State.Index}:screen={screenRect}:window={windowRect}:hwnd=0x{hwnd.ToInt64():X}");
+            excluded.Add($"pane={pane.State.Index}:target={targetRect}:actual={actualRect}:intersection={visibleIntersection}:" +
+                         $"region={regionRect}:guard={guard}:splitterOverlap={splitterOverlap}:hwnd=0x{hwnd.ToInt64():X}:" +
+                         $"backing=0x{backing.Handle.ToInt64():X}:centerHit=0x{centerHit.ToInt64():X}:" +
+                         $"managedAboveBacking={managedAboveBacking}:frameAboveBacking={frameAboveBacking}:managedBehindFrame={managedBehindFrame}");
+
+            AppLog.Write(LogLevel.Information,
+                $"Pane visual verify: pane={pane.State.Index}, managedHwnd=0x{hwnd.ToInt64():X}, targetRect={targetRect}, " +
+                $"actualRect={actualRect}, visibleIntersection={visibleIntersection}, regionHoleRect={regionRect}, " +
+                $"guardPixels={guard}, splitterOverlap={splitterOverlap}, windowFromPointAtCenter=0x{centerHit.ToInt64():X}, " +
+                $"managedAboveBacking={managedAboveBacking}, frameAboveBacking={frameAboveBacking}, " +
+                $"managedBehindFrame={managedBehindFrame}, dpi={DeviceDpi}");
         }
 
-        var signature = $"{Width}x{Height}|{string.Join("|", excluded)}";
+        foreach (var pair in _paneBackings)
+            if (!activeBackingPanes.Contains(pair.Key) && !pair.Value.IsDisposed)
+                pair.Value.Hide();
+
+        var signature = $"{Width}x{Height}@{DeviceDpi}|{string.Join("|", excluded)}";
         if (signature == _lastManagedRegionSignature)
         {
             fullRegion.Dispose();
             return;
         }
 
+        // Atomically replace a completely built Region; never clear Region first.
         var previous = Region;
         Region = fullRegion;
         previous?.Dispose();
         _lastManagedRegionSignature = signature;
+
+        LogCursorAndRegionDiagnostics(reason, windowBounds, clientOrigin, splitterScreens);
         AppLog.Write(LogLevel.Information,
-            $"Managed pane region: workspace={WorkspaceId}, reason={reason}, clientBounds={ClientRectangle}, " +
-            $"windowBounds={windowBounds}, excludedPaneCount={count}, regionApplied=True, panes=[{string.Join("; ", excluded)}]");
+            $"Managed pane region: workspace={WorkspaceId}, reason={reason}, bounds={windowBounds}, " +
+            $"clientBounds={ClientRectangle}, clientOriginScreen={clientOrigin}, dpi={DeviceDpi}, " +
+            $"excludedPaneCount={count}, regionApplied=True, panes=[{string.Join("; ", excluded)}]");
+    }
+
+    private Rectangle[] GetSplitterRectanglesScreen() =>
+        _splitters.Where(split => split.Visible && split.IsHandleCreated)
+            .Select(split => split.RectangleToScreen(split.SplitterRectangle))
+            .ToArray();
+
+    private void LogCursorAndRegionDiagnostics(
+        string reason,
+        Rectangle windowBounds,
+        Point clientOrigin,
+        IReadOnlyList<Rectangle> splitterScreens)
+    {
+        if (!NativeMethods.GetCursorPos(out var cursorPoint)) return;
+        var hit = NativeMethods.WindowFromPoint(cursorPoint);
+        var root = hit == IntPtr.Zero ? IntPtr.Zero : NativeMethods.GetAncestor(hit, NativeMethods.GA_ROOT);
+        var cursorInfo = new NativeMethods.CURSORINFO
+        {
+            cbSize = System.Runtime.InteropServices.Marshal.SizeOf<NativeMethods.CURSORINFO>()
+        };
+        var cursorInfoOk = NativeMethods.GetCursorInfo(ref cursorInfo);
+        AppLog.Write(LogLevel.Information,
+            $"Pane cursor diagnostic: reason={reason}, cursor=({cursorPoint.X},{cursorPoint.Y}), " +
+            $"windowFromPoint=0x{hit.ToInt64():X}, root=0x{root.ToInt64():X}, " +
+            $"foreground=0x{NativeMethods.GetForegroundWindow().ToInt64():X}, cursorInfoOk={cursorInfoOk}, " +
+            $"flags={cursorInfo.flags}, showing={(cursorInfo.flags & NativeMethods.CURSOR_SHOWING) != 0}, " +
+            $"hCursor=0x{cursorInfo.hCursor.ToInt64():X}, cursorInfoPoint=({cursorInfo.ptScreenPos.X},{cursorInfo.ptScreenPos.Y}), " +
+            $"formBounds={windowBounds}, clientRectangle={ClientRectangle}, clientOriginScreen={clientOrigin}, " +
+            $"splitters=[{string.Join(";", splitterScreens)}], dpi={DeviceDpi}");
     }
 
     private bool TryClaimExternalWindow(IntPtr hwnd)
@@ -4413,7 +4655,21 @@ internal sealed class MainForm : Form
             {
                 pane.State.WindowTitle = NativeMethods.WindowTitle(pane.State.Hwnd);
                 if (pane.State.ProcessName.Equals("explorer", StringComparison.OrdinalIgnoreCase))
-                    pane.State.ExplorerPath = ExplorerHelper.TryGetFolderPath(pane.State.Hwnd);
+                {
+                    var detectedExplorerPath = ExplorerHelper.TryGetFolderPath(
+                        pane.State.Hwnd, attempts: 6, delayMilliseconds: 50);
+                    if (!string.IsNullOrWhiteSpace(detectedExplorerPath))
+                    {
+                        pane.State.ExplorerPath = detectedExplorerPath;
+                        AppLog.Write(LogLevel.Information,
+                            $"Explorer path saved: pane={pane.State.Index}, hwnd=0x{pane.State.Hwnd.ToInt64():X}, path={pane.State.ExplorerPath}");
+                    }
+                    else
+                    {
+                        AppLog.Write(LogLevel.Warning,
+                            $"Explorer path save retained: pane={pane.State.Index}, hwnd=0x{pane.State.Hwnd.ToInt64():X}, retained={pane.State.ExplorerPath}");
+                    }
+                }
                 else if (IsPowerShellLikeProcess(pane.State.ProcessName))
                     pane.State.PowerShellWorkingDirectory = TryDetectPowerShellWorkingDirectory(
                         pane.State.Hwnd, pane.State.PowerShellWorkingDirectory);
@@ -4656,10 +4912,18 @@ internal sealed class MainForm : Form
     private async Task<(IntPtr Hwnd, bool LaunchedByWinSpliter)> LaunchAndFindWindowAsync(PaneState saved)
     {
         var before = EnumerateTopWindows().ToHashSet();
+        int launchedProcessId = 0;
+        var explorerNavigationAttempted = new HashSet<IntPtr>();
         try
         {
+            Process? launchedProcess = null;
             if (!string.IsNullOrWhiteSpace(saved.ExplorerPath))
-                Process.Start(new ProcessStartInfo("explorer.exe", $"/n,\"{saved.ExplorerPath}\"") { UseShellExecute = true });
+            {
+                launchedProcess = Process.Start(new ProcessStartInfo("explorer.exe", $"/n,\"{saved.ExplorerPath}\"")
+                {
+                    UseShellExecute = true
+                });
+            }
             else if (!string.IsNullOrWhiteSpace(saved.ExecutablePath) && File.Exists(saved.ExecutablePath))
             {
                 var arguments = saved.Arguments ?? "";
@@ -4690,7 +4954,7 @@ internal sealed class MainForm : Form
                     }
                 }
 
-                Process.Start(new ProcessStartInfo(saved.ExecutablePath, arguments)
+                launchedProcess = Process.Start(new ProcessStartInfo(saved.ExecutablePath, arguments)
                 {
                     UseShellExecute = true,
                     WorkingDirectory = workingDirectory
@@ -4701,6 +4965,12 @@ internal sealed class MainForm : Form
                 var existing = FindMatchingWindow(saved, beforeOnly: false);
                 if (existing != IntPtr.Zero && !IsClaimedByAnyWorkspace(existing)) return (existing, false);
                 return (IntPtr.Zero, false);
+            }
+
+            if (launchedProcess is not null)
+            {
+                try { launchedProcessId = launchedProcess.Id; } catch { launchedProcessId = 0; }
+                launchedProcess.Dispose();
             }
         }
         catch (Exception ex)
@@ -4714,14 +4984,133 @@ internal sealed class MainForm : Form
         for (int attempt = 0; attempt < 40; attempt++)
         {
             await Task.Delay(attempt < 20 ? 100 : 250);
-            var candidates = EnumerateTopWindows();
-            var fresh = candidates.FirstOrDefault(h => !before.Contains(h) && !IsClaimedByAnyWorkspace(h) && Matches(h, saved));
-            if (fresh != IntPtr.Zero) return (fresh, true);
+            var candidates = EnumerateTopWindows()
+                .Where(h => !IsClaimedByAnyWorkspace(h))
+                .Select(h => BuildRestoreCandidate(h, saved, before.Contains(h), launchedProcessId, attempt))
+                .Where(c => c.Score > 0)
+                .OrderByDescending(c => c.Score)
+                .ThenBy(c => c.WasPresentBefore)
+                .ToArray();
+
+            var selected = candidates.FirstOrDefault();
+            if (selected.Hwnd != IntPtr.Zero)
+            {
+                if (string.Equals(saved.ProcessName, "explorer", StringComparison.OrdinalIgnoreCase) &&
+                    !string.IsNullOrWhiteSpace(saved.ExplorerPath))
+                {
+                    var currentPath = ExplorerHelper.TryGetFolderPath(selected.Hwnd);
+                    if (!ExplorerHelper.PathsEqual(currentPath, saved.ExplorerPath))
+                    {
+                        var navigateCalled = false;
+                        if (explorerNavigationAttempted.Add(selected.Hwnd))
+                            navigateCalled = ExplorerHelper.TryNavigateToFolder(selected.Hwnd, saved.ExplorerPath);
+
+                        AppLog.Write(LogLevel.Information,
+                            $"Explorer restore navigation: attempt={attempt + 1}, hwnd=0x{selected.Hwnd.ToInt64():X}, " +
+                            $"saved={saved.ExplorerPath}, current={currentPath}, navigateCalled={navigateCalled}, reason={selected.Reason}");
+
+                        // Shell navigation is asynchronous. Do not attach a window until
+                        // its actual folder matches the saved folder.
+                        await Task.Delay(120);
+                        currentPath = ExplorerHelper.TryGetFolderPath(selected.Hwnd);
+                        if (!ExplorerHelper.PathsEqual(currentPath, saved.ExplorerPath))
+                            continue;
+                    }
+                }
+
+                AppLog.Write(LogLevel.Information,
+                    $"LaunchAndFind selected: attempt={attempt + 1}, hwnd=0x{selected.Hwnd.ToInt64():X}, " +
+                    $"score={selected.Score}, reason={selected.Reason}, before={selected.WasPresentBefore}, " +
+                    $"pid={selected.ProcessId}, launchedPid={launchedProcessId}, title={selected.Title}, " +
+                    $"explorerPath={ExplorerHelper.TryGetFolderPath(selected.Hwnd)}");
+                return (selected.Hwnd, !selected.WasPresentBefore);
+            }
+
+            if (attempt is 4 or 9 or 19 or 39)
+            {
+                AppLog.Write(LogLevel.Information,
+                    $"LaunchAndFind waiting: attempt={attempt + 1}, process={saved.ProcessName}, " +
+                    $"explorerPath={saved.ExplorerPath}, launchedPid={launchedProcessId}, candidates={candidates.Length}");
+            }
         }
         AppLog.Write(LogLevel.Information,
             $"LaunchAndFind timeout: process={saved.ProcessName}, explorerPath={saved.ExplorerPath}, " +
-            $"exe={saved.ExecutablePath}, attempts=40, intervalMs=250");
+            $"exe={saved.ExecutablePath}, launchedPid={launchedProcessId}, attempts=40, intervalMs=250");
         return (IntPtr.Zero, false);
+    }
+
+    private readonly record struct RestoreWindowCandidate(
+        IntPtr Hwnd,
+        int Score,
+        string Reason,
+        bool WasPresentBefore,
+        int ProcessId,
+        string Title);
+
+    private RestoreWindowCandidate BuildRestoreCandidate(
+        IntPtr hwnd,
+        PaneState saved,
+        bool wasPresentBefore,
+        int launchedProcessId,
+        int attempt)
+    {
+        NativeMethods.GetWindowThreadProcessId(hwnd, out var rawPid);
+        var pid = unchecked((int)rawPid);
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            if (!string.Equals(process.ProcessName, saved.ProcessName, StringComparison.OrdinalIgnoreCase))
+                return default;
+
+            var title = NativeMethods.WindowTitle(hwnd);
+            var fresh = !wasPresentBefore;
+            var pidMatch = launchedProcessId != 0 && pid == launchedProcessId;
+            var titleMatch = string.IsNullOrWhiteSpace(saved.WindowTitle) ||
+                             (!string.IsNullOrWhiteSpace(title) &&
+                              (title.Contains(saved.WindowTitle, StringComparison.OrdinalIgnoreCase) ||
+                               saved.WindowTitle.Contains(title, StringComparison.OrdinalIgnoreCase)));
+
+            if (process.ProcessName.Equals("explorer", StringComparison.OrdinalIgnoreCase) &&
+                !string.IsNullOrWhiteSpace(saved.ExplorerPath))
+            {
+                var path = ExplorerHelper.TryGetFolderPath(hwnd);
+                var pathMatch = false;
+                if (!string.IsNullOrWhiteSpace(path))
+                {
+                    try
+                    {
+                        pathMatch = string.Equals(
+                            Path.GetFullPath(path).TrimEnd('\\'),
+                            Path.GetFullPath(saved.ExplorerPath).TrimEnd('\\'),
+                            StringComparison.OrdinalIgnoreCase);
+                    }
+                    catch { pathMatch = false; }
+                }
+
+                if (pathMatch)
+                    return new RestoreWindowCandidate(hwnd, fresh ? 120 : 110, "ExplorerPath", wasPresentBefore, pid, title);
+
+                // Explorer can create the top-level HWND before Shell automation exposes
+                // its folder path. After a bounded settling period, a newly-created,
+                // unclaimed Explorer HWND is safer than leaving the launched window loose.
+                if (fresh && attempt >= 5)
+                    return new RestoreWindowCandidate(hwnd, 70, string.IsNullOrWhiteSpace(path) ? "FreshExplorerPathPending" : "FreshExplorerPathDelayed", wasPresentBefore, pid, title);
+
+                return default;
+            }
+
+            if (pidMatch)
+                return new RestoreWindowCandidate(hwnd, 130, "LaunchedProcessId", wasPresentBefore, pid, title);
+            if (fresh && titleMatch)
+                return new RestoreWindowCandidate(hwnd, 110, "FreshTitle", wasPresentBefore, pid, title);
+            if (fresh && attempt >= 5)
+                return new RestoreWindowCandidate(hwnd, 75, "FreshProcessFallback", wasPresentBefore, pid, title);
+            if (!fresh && titleMatch && attempt >= 10)
+                return new RestoreWindowCandidate(hwnd, 45, "ExistingExactTitleFallback", wasPresentBefore, pid, title);
+        }
+        catch { }
+
+        return default;
     }
 
     private IntPtr FindMatchingWindow(PaneState saved, bool beforeOnly) => EnumerateTopWindows().FirstOrDefault(h => !IsClaimedByAnyWorkspace(h) && Matches(h, saved));

@@ -1,4 +1,4 @@
-# WinSpliter v0.76 implementation
+﻿# WinSpliter v0.76 implementation
 
 Explicit workspace selection is now distinct from lightweight frame repair. `ActivateWorkspaceFromUserSelection()` claims a process-wide activation generation, synchronizes pane bounds, builds a contiguous managed-window/frame stack, activates only the frame, and queues one final generation-checked rebuild.
 

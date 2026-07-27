@@ -1,4 +1,4 @@
-WinSpliter v0.98 changed files
+﻿WinSpliter v0.98 changed files
 
 - WinSpliter/SettingsForm.cs
 - Directory.Build.props

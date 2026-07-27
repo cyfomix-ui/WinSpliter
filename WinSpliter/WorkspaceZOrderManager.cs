@@ -29,7 +29,7 @@ internal static class WorkspaceZOrderManager
         public long ActivationSerial { get; set; }
     }
 
-    private sealed record ProjectionItem(Guid WorkspaceId, IntPtr Hwnd, bool IsFrame, int PaneIndex);
+    private sealed record ProjectionItem(Guid WorkspaceId, IntPtr Hwnd, bool IsFrame, bool IsBacking, int PaneIndex);
 
     private sealed record PendingWorkspaceRequest(
         Guid Id,
@@ -358,7 +358,7 @@ internal static class WorkspaceZOrderManager
         var apiSuccess = true;
 
         // Place the selected workspace as one logical block. Reverse HWND_TOP
-        // insertion yields the final projection: pane0,pane1,...,frame.
+        // insertion yields the final projection: pane0,pane1,...,frame,backing0,backing1,... .
         for (var i = activeHandles.Length - 1; i >= 0; i--)
         {
             var hwnd = activeHandles[i];
@@ -377,6 +377,7 @@ internal static class WorkspaceZOrderManager
         AppLog.Write(LogLevel.Information,
             $"Workspace group placement: workspace={activeForm.WorkspaceId}, frame=0x{activeForm.Handle.ToInt64():X}, " +
             $"managed=[{string.Join(",", activeForm.GetWorkspaceManagedHandles().Select(x => $"0x{x.ToInt64():X}"))}], " +
+            $"backing=[{string.Join(",", activeForm.GetWorkspaceBackingHandles().Select(x => $"0x{x.ToInt64():X}"))}], " +
             $"anchor=HWND_TOP, SetWindowPosResults=[{string.Join(";", results)}]");
         AppLog.Write(LogLevel.Information,
             $"Workspace projection after: projection={FormatProjection(after.Projection)}, mixed={mixed}, " +
@@ -403,8 +404,11 @@ internal static class WorkspaceZOrderManager
                     continue;
                 var paneIndex = 0;
                 foreach (var hwnd in form.GetWorkspaceManagedHandles())
-                    known[hwnd] = new ProjectionItem(entry.Id, hwnd, false, paneIndex++);
-                known[form.Handle] = new ProjectionItem(entry.Id, form.Handle, true, int.MaxValue);
+                    known[hwnd] = new ProjectionItem(entry.Id, hwnd, false, false, paneIndex++);
+                paneIndex = 0;
+                foreach (var hwnd in form.GetWorkspaceBackingHandles())
+                    known[hwnd] = new ProjectionItem(entry.Id, hwnd, false, true, paneIndex++);
+                known[form.Handle] = new ProjectionItem(entry.Id, form.Handle, true, false, int.MaxValue);
             }
         }
 
@@ -460,7 +464,7 @@ internal static class WorkspaceZOrderManager
 
     private static string FormatProjection(IEnumerable<ProjectionItem> projection) =>
         string.Join(",", projection.Select(item =>
-            $"{item.WorkspaceId.ToString("N")[..6]}{(item.IsFrame ? "F" : $"P{item.PaneIndex}")}"));
+            $"{item.WorkspaceId.ToString("N")[..6]}{(item.IsFrame ? "F" : item.IsBacking ? $"B{item.PaneIndex}" : $"P{item.PaneIndex}")}"));
 
     private static bool TryGetForm(Guid id, out MainForm form)
     {

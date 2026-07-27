@@ -1,4 +1,4 @@
-WinSpliter v0.96 static verification
+﻿WinSpliter v0.96 static verification
 
 - Settings footer remains outside the scrolling content host.
 - AcceptButton and CancelButton bindings remain active.

@@ -1,4 +1,4 @@
-WinSpliter v0.92 verification
+﻿WinSpliter v0.92 verification
 
 Completed in the Linux build workspace:
 - Source ZIP extracted and patched.

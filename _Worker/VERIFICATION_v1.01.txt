@@ -1,4 +1,4 @@
-WinSpliter v1.01 verification notes
+﻿WinSpliter v1.01 verification notes
 
 Static checks:
 - desiredWidth and minimumWidth use 500 device pixels within WorkingArea.

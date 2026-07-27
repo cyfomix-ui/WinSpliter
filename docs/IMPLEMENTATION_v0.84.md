@@ -1,4 +1,4 @@
-# WinSpliter v0.84 implementation notes
+﻿# WinSpliter v0.84 implementation notes
 
 - Tray left double-click and the right-menu New Workspace command share `CreateAndShowNewEmptyWorkspace`.
 - New workspaces start empty, use the cursor monitor, and are offset from existing frames.

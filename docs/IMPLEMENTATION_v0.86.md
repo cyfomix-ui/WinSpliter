@@ -1,4 +1,4 @@
-# WinSpliter v0.88 Ribbon rendering and input response fix
+﻿# WinSpliter v0.88 Ribbon rendering and input response fix
 
 - Removed the ribbon Bitmap/DrawToBitmap/BackgroundImage animation path.
 - RibbonOverlayForm now clips the live RibbonContent while its width animates.

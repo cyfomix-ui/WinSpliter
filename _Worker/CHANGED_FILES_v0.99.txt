@@ -1,4 +1,4 @@
-WinSpliter v0.99
+﻿WinSpliter v0.99
 
 Changed files:
 - WinSpliter/SettingsForm.cs

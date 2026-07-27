@@ -1,4 +1,4 @@
-WinSpliter v0.97 verification notes
+﻿WinSpliter v0.97 verification notes
 
 - Initial pane columns/rows default to 2x2 for old settings files.
 - Values are clamped to 1..8 and product is limited to 8.

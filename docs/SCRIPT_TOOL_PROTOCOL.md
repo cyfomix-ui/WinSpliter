@@ -1,4 +1,4 @@
-# WinSpliter Script Tool Protocol v1
+﻿# WinSpliter Script Tool Protocol v1
 
 WinSpliter v0.88 の外部ツール通信は、標準入力・標準出力による JSON Lines です。stdout は1行1 JSONオブジェクト専用で、通常ログは stderr に出力します。
 

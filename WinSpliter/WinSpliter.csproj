@@ -11,10 +11,10 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <RootNamespace>WinSpliter</RootNamespace>
     <AssemblyName>WinSpliter</AssemblyName>
-    <Version>1.03.0</Version>
-    <AssemblyVersion>1.03.0.0</AssemblyVersion>
-    <FileVersion>1.03.0.0</FileVersion>
-    <InformationalVersion>1.03.0</InformationalVersion>
+    <Version>1.16.0</Version>
+    <AssemblyVersion>1.16.0.0</AssemblyVersion>
+    <FileVersion>1.16.0.0</FileVersion>
+    <InformationalVersion>1.16.0</InformationalVersion>
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>true</SelfContained>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

@@ -1,4 +1,4 @@
-# WinSpliter v0.74 implementation
+﻿# WinSpliter v0.74 implementation
 
 - Modal dialogs use an independent invisible proxy owner instead of MainForm.
 - MainForm and managed HWNDs are disabled manually and restored in finally blocks.

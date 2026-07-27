@@ -1,0 +1,15 @@
+﻿WinSpliter/MainForm.cs
+WinSpliter/NativeMethods.cs
+WinSpliter/WorkspaceZOrderManager.cs
+WinSpliter/PaneBackingWindow.cs (new)
+Directory.Build.props
+WinSpliter/WinSpliter.csproj
+WinSpliter/Program.cs
+WinSpliter/SplashForm.cs
+WinSpliter/AboutForm.cs
+WinSpliter/HelpForm.cs
+README.md
+README_EN.md
+docs/IMPLEMENTATION_v1.04.md
+_Worker/CHANGED_FILES_v1.04.txt
+_Worker/VERIFICATION_v1.04.txt

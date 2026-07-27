@@ -1,4 +1,4 @@
-WinSpliter v0.88 verification
+﻿WinSpliter v0.88 verification
 
 Implemented:
 - Removed ribbon Bitmap / DrawToBitmap animation path.

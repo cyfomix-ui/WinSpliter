@@ -1,4 +1,4 @@
-WinSpliter v1.02 verification notes
+﻿WinSpliter v1.02 verification notes
 
 - Settings dialog initial width is 600 pixels.
 - Settings dialog minimum width remains 500 pixels.

@@ -1,4 +1,4 @@
-WinSpliter v1.03 verification notes
+﻿WinSpliter v1.03 verification notes
 
 - All five settings NumericUpDown controls use PaddedNumericUpDown.
 - Left and right text margins are set to 2 logical pixels through EM_SETMARGINS.

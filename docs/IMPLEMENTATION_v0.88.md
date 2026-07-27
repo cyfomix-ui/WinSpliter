@@ -1,4 +1,4 @@
-# WinSpliter v0.88
+﻿# WinSpliter v0.88
 
 ## Build fix
 

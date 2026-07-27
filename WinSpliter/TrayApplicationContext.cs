@@ -16,6 +16,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private MainForm? activeWorkspace;
     private bool _trayCreateInProgress;
     private long _lastTrayDoubleClickTick;
+    private bool _startupStarted;
 
     private sealed class SessionManifestState
     {
@@ -60,14 +61,14 @@ internal sealed class TrayApplicationContext : ApplicationContext
         tray = new NotifyIcon
         {
             Icon = trayIcon,
-            Text = "WinSpliter v1.03",
+            Text = "WinSpliter v1.16",
             Visible = true,
             ContextMenuStrip = null
         };
         tray.MouseClick += TrayMouseClick;
         tray.MouseDoubleClick += TrayMouseDoubleClick;
 
-        _ = CompleteStartupAsync();
+        Application.Idle += StartStartupOnIdle;
         Application.Idle += PrepareTrayMenuHandlesOnIdle;
     }
 
@@ -226,6 +227,32 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private static string NewSessionPath() =>
         Path.Combine(AppPaths.Sessions, $"workspace-{Guid.NewGuid():N}.winsplit");
+
+
+    private async void StartStartupOnIdle(object? sender, EventArgs e)
+    {
+        Application.Idle -= StartStartupOnIdle;
+        if (_startupStarted || exiting || trayResourcesDisposed)
+            return;
+
+        _startupStarted = true;
+        AppLog.Write(LogLevel.Information,
+            $"Startup dispatch: uiThread={Environment.CurrentManagedThreadId}, syncContext={SynchronizationContext.Current?.GetType().FullName ?? "null"}");
+        try
+        {
+            await CompleteStartupAsync();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write(LogLevel.Error, "Startup lifecycle failed", ex);
+            if (!exiting && workspaces.All(f => !IsRegisteredWorkspaceAlive(f)))
+            {
+                var fallback = CreateWorkspace(show: !SettingsStore.Current.StartHidden);
+                SaveWorkspaceSession(fallback);
+                SaveSessionManifest();
+            }
+        }
+    }
 
     private void PrepareTrayMenuHandlesOnIdle(object? sender, EventArgs e)
     {

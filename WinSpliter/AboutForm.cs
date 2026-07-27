@@ -60,7 +60,7 @@ internal sealed class AboutForm : Form
             BackColor = BackColor
         };
 
-        content.Controls.Add(NewLabel("WinSpliter v1.03", 17f, FontStyle.Regular, 560, 42));
+        content.Controls.Add(NewLabel("WinSpliter v1.16", 17f, FontStyle.Regular, 560, 42));
         content.Controls.Add(NewLabel(
             L10n.T(
                 "複数のアプリケーションウィンドウを、一つの大枠内へ分割配置して管理するWindows用ワークスペースツールです。",

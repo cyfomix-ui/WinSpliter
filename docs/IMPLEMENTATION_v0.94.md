@@ -1,4 +1,4 @@
-# WinSpliter v0.94 implementation
+﻿# WinSpliter v0.94 implementation
 
 ## Scope
 

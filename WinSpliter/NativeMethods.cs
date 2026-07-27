@@ -148,6 +148,20 @@ internal static class NativeMethods
     [DllImport("user32.dll")]
     internal static extern IntPtr WindowFromPoint(POINT point);
 
+    internal const int CURSOR_SHOWING = 0x00000001;
+
+    [StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    internal struct CURSORINFO
+    {
+        public int cbSize;
+        public int flags;
+        public IntPtr hCursor;
+        public POINT ptScreenPos;
+    }
+
+    [DllImport("user32.dll")]
+    internal static extern bool GetCursorInfo(ref CURSORINFO pci);
+
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     internal static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
 

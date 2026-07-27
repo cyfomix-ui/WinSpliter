@@ -78,7 +78,7 @@ internal static class Program
             AppLog.Write(LogLevel.Information,
                 $"Runtime identity: productVersion={productVersion}, fileVersion={fileVersion}, " +
                 $"assemblyVersion={assembly.GetName().Version}, exe={exe}, baseDirectory={AppContext.BaseDirectory}, " +
-                $"lastWrite={info?.LastWriteTime:O}, size={info?.Length ?? 0}, mainFormVersion=v1.03, " +
+                $"lastWrite={info?.LastWriteTime:O}, size={info?.Length ?? 0}, mainFormVersion=v1.16, " +
                 $"configuration={configuration}, pid={Environment.ProcessId}");
         }
         catch (Exception ex)

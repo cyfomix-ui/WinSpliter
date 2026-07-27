@@ -1,4 +1,4 @@
-# WinSpliter v0.69 implementation report
+﻿# WinSpliter v0.69 implementation report
 
 ## Direct cause
 

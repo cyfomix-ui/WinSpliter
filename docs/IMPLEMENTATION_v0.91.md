@@ -1,4 +1,4 @@
-# WinSpliter v0.91
+﻿# WinSpliter v0.91
 
 - 日本語UI環境では日本語、それ以外では英語を使用する既存L10n経路をAbout・Help・メニュー・Tool Drawerへ拡張。
 - ダークテーマの専用AboutFormを追加。

@@ -1,4 +1,4 @@
-# WinSpliter v0.67 implementation report
+﻿# WinSpliter v0.67 implementation report
 
 ## Confirmed v0.66 measurements
 

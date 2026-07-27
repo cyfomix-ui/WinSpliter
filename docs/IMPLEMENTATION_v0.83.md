@@ -1,4 +1,4 @@
-# WinSpliter v0.84 implementation notes
+﻿# WinSpliter v0.84 implementation notes
 
 ## Tray activation regression
 

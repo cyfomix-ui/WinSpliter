@@ -1,4 +1,4 @@
-# WinSpliter v0.74 implementation report
+﻿# WinSpliter v0.74 implementation report
 
 ## Changes
 

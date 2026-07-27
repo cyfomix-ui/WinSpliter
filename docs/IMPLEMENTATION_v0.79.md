@@ -1,4 +1,4 @@
-# WinSpliter v0.79 implementation notes
+﻿# WinSpliter v0.79 implementation notes
 
 ## WorkspaceZOrderManager
 

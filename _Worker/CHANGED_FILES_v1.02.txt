@@ -1,4 +1,4 @@
-WinSpliter v1.02 changed files
+﻿WinSpliter v1.02 changed files
 
 - WinSpliter/SettingsForm.cs
   - Initial client width changed from 500 to 600 pixels.

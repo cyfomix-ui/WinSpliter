@@ -1,4 +1,4 @@
-WinSpliter v0.95 changed files
+﻿WinSpliter v0.95 changed files
 
 - Directory.Build.props
 - README.md

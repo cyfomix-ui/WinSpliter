@@ -1,4 +1,4 @@
-# WinSpliter v0.80 implementation notes
+﻿# WinSpliter v0.80 implementation notes
 
 ## Regression fixes
 

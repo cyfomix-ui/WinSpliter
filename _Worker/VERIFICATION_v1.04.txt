@@ -1,0 +1,18 @@
+﻿WinSpliter v1.04 static verification
+
+Verified in source:
+- Region hole uses target/actual intersection.
+- DPI-scaled guard band is applied.
+- Splitter rectangles are removed from candidate holes.
+- Region replacement is atomic in the update path.
+- Backing windows are non-activating, tool-window style, taskbar-hidden, and disabled.
+- Workspace visual order includes managed HWNDs, backing HWNDs, then MainForm.
+- Backings are hidden for workspace minimize/hide and detached panes.
+- Cursor diagnostics use GetCursorInfo without ShowCursor counter manipulation.
+- Existing pointer capture hook unhooks in Dispose.
+- No CHANGED_FILES or VERIFICATION file was created in project root.
+
+Not executable in this environment:
+- dotnet build / publish (dotnet command is not installed)
+- Windows GUI and DPI tests
+- Explorer/Chrome/Codex/PowerShell real HWND tests

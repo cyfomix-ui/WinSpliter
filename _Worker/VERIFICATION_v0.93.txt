@@ -1,4 +1,4 @@
-WinSpliter v0.93 verification
+﻿WinSpliter v0.93 verification
 
 Static verification completed in the build container:
 - Version metadata and visible version strings aligned to v0.93 / 0.93.0.

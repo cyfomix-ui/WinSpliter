@@ -1,4 +1,4 @@
-# WinSpliter v0.95 settings dialog layout correction
+﻿# WinSpliter v0.95 settings dialog layout correction
 
 - Separated the fixed Cancel/OK footer from the vertically scrolling settings content.
 - Clamps the dialog size and position to the selected monitor WorkingArea with DPI-scaled margins.

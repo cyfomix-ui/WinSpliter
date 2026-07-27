@@ -1,4 +1,4 @@
-# WinSpliter v0.84 implementation
+﻿# WinSpliter v0.84 implementation
 
 ## Build correction
 

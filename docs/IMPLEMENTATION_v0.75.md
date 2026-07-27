@@ -1,4 +1,4 @@
-# WinSpliter v0.75 implementation
+﻿# WinSpliter v0.75 implementation
 
 ## Pane popup Z-order repair
 

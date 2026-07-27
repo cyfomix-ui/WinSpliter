@@ -1,4 +1,4 @@
-# WinSpliter v0.93 implementation
+﻿# WinSpliter v0.93 implementation
 
 ## Direct causes found in v0.92
 

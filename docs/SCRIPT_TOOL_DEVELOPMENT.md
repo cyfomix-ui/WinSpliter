@@ -1,4 +1,4 @@
-# Script Tool Development
+﻿# Script Tool Development
 
 `WinSpliter/Tools/<tool-id>/` に `tool.json` とentryPointを置き、設定画面の「ツール再読込」を押します。MainForm.csの変更は不要です。
 
